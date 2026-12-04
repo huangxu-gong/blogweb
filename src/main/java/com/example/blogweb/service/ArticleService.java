@@ -15,6 +15,8 @@ public class ArticleService {
     private ArticleMapper articleMapper;
     @Autowired
     private UserMapper userMapper;
+    @Autowired
+    private WeChatPublishService weChatPublishService;
     public Result publish(Article article, Long userId) {
         if (article.getTitle() == null || article.getTitle().trim().isEmpty()) {
             return Result.error("标题不能为空");
@@ -35,6 +37,9 @@ public class ArticleService {
             article.setStatus(1);
         }
         articleMapper.insert(article);
+        if (article.getStatus() == 1) {
+            return Result.success(java.util.Map.of("id", article.getId(), "wechatMessage", weChatPublishService.publish(article)));
+        }
         return Result.success(article.getId());
     }
     public Result list(int pageNum,int pageSize ,String keyword){
@@ -110,11 +115,15 @@ public class ArticleService {
         if (article.getSummary() != null && !article.getSummary().trim().isEmpty()) {
             old.setSummary(article.getSummary());
         }
+        boolean wasDraft = old.getStatus() == null || old.getStatus() != 1;
         if (article.getStatus() != null) {
             old.setStatus(article.getStatus());
         }
 
         articleMapper.updateById(old);
+        if (wasDraft && old.getStatus() != null && old.getStatus() == 1) {
+            return Result.success(java.util.Map.of("wechatMessage", weChatPublishService.publish(old)));
+        }
         return Result.success();
     }
     /**

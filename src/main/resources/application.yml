@@ -5,7 +5,7 @@ spring:
   datasource:
     url: jdbc:mysql://localhost:3306/blog_system?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
     username: root
-    password: 123456
+    password: ${DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
   servlet:
     multipart:
@@ -15,6 +15,12 @@ spring:
 # 注意这里：file 必须顶格写，和 spring 平级！
 file:
   upload-path: ./uploads
+
+# 公众号配置
+wechat:
+  app-id: wx32a8fd65eb2fa6da
+  app-secret: ${WECHAT_APP_SECRET:}
+  cover-image-path: ./uploads/d76d970b-5ba8-4796-9220-9ae20c5e9395.png
 
 mybatis-plus:
   configuration:

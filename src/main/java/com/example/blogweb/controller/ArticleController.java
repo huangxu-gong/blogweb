@@ -12,7 +12,7 @@ public class ArticleController {
     @Autowired
     private ArticleService articleService;
     /**
-     * 发布文章（需要登录）
+     * 新建文章（需登录）；可保存草稿，未提供摘要时自动生成。
      */
     @PostMapping("/publish")
     public Result publish(@RequestBody Article article,
@@ -23,12 +23,14 @@ public class ArticleController {
         Long userId = JwtUtil.getUserId(token);
         return articleService.publish(article, userId);
     }
+    /** 分页查询已发布文章；可按标题或摘要关键词搜索。 */
     @GetMapping("/list")
     public Result list(@RequestParam(defaultValue = "1") int pageNum,
                        @RequestParam(defaultValue = "10")int pageSize,
                        @RequestParam(required = false) String keyword){
         return articleService.list(pageNum,pageSize,keyword);
     }
+    /** 查看文章详情；作者可看自己的草稿，已发布文章增加浏览量。 */
     @GetMapping("/detail/{id}")
     public Result detail(@PathVariable Long id,
                          jakarta.servlet.http.HttpServletRequest request){
@@ -42,6 +44,7 @@ public class ArticleController {
         }
         return articleService.detail(id, viewerId);
     }
+    /** 分页查询当前用户的全部文章，包括草稿。 */
     @GetMapping("my")
     public Result myArticles(@RequestHeader("Authorization") String authHeader,
                              @RequestParam(defaultValue = "1") int pageNum,
@@ -51,7 +54,7 @@ public class ArticleController {
         return articleService.myArticles(userId,pageNum,pageSize);
     }
     /**
-     * 更新文章（需要登录）
+     * 更新自己的文章（需登录）；可修改标题、正文、摘要和发布状态。
      * PUT /api/article/update
      *
      * 请求头：
@@ -73,7 +76,7 @@ public class ArticleController {
         return articleService.update(article, userId);
     }
     /**
-     * 删除文章（需要登录）
+     * 删除自己的文章（需登录）。
      * DELETE /api/article/1
      *
      * 请求头：

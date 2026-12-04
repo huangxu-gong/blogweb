@@ -23,8 +23,15 @@
     <input id="summary" type="text" placeholder="可选，留空将自动从正文截取">
   </div>
 
-  <div class="editor-toolbar">
-    <button type="button" class="tool-btn" onclick="pickFile()">📷 上传图片</button>
+  <div class="editor-toolbar rich-toolbar" aria-label="正文格式工具栏">
+    <button type="button" class="tool-btn" data-command="bold" title="加粗">B</button>
+    <button type="button" class="tool-btn" data-command="italic" title="斜体"><i>I</i></button>
+    <button type="button" class="tool-btn" data-command="underline" title="下划线"><u>U</u></button>
+    <button type="button" class="tool-btn" data-block="h2">标题</button>
+    <button type="button" class="tool-btn" data-block="blockquote">引用</button>
+    <button type="button" class="tool-btn" data-command="insertUnorderedList">列表</button>
+    <button type="button" class="tool-btn" id="linkBtn">链接</button>
+    <button type="button" class="tool-btn" onclick="pickFile()">📷 插入图片</button>
     <button type="button" class="tool-btn" onclick="pickFileMulti()">📁 批量上传</button>
     <span class="upload-hint" id="uploadHint"></span>
     <input type="file" id="fileInput" accept="image/*" style="display:none">
@@ -41,13 +48,13 @@
   </div>
 
   <div class="form-item" style="margin-bottom:0">
-    <textarea id="content" placeholder="开始写作吧... 上传的图片会显示在上方画廊区域，点击画廊图片可预览大图"></textarea>
+    <div id="content" class="rich-editor" contenteditable="true" role="textbox" aria-label="文章正文" aria-multiline="true" data-placeholder="开始写作吧... 支持标题、加粗、列表、链接和图片"></div>
   </div>
 
   <div class="actions">
     <button class="btn" onclick="submit(1)" id="submitBtn">发布</button>
     <button class="btn btn-outline" onclick="submit(0)">存草稿</button>
-    <span class="tip" style="margin:0">上传的图片独立管理，不会出现在正文里</span>
+    <span class="tip" style="margin:0">单张图片插入正文，批量上传保存在下方画廊</span>
   </div>
 </div>
 
@@ -61,6 +68,7 @@
 </div>
 
 <script src="/js/common.js"></script>
+<script src="/js/rich-text.js"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const editId = params.get('id');
@@ -75,6 +83,22 @@ const GALLERY_MARKER_RE = /<!-- GAL:(\[.*?\]) -->/;
 let form = { id: null, title: '', content: '', summary: '', status: 1 };
 let gallery = [];       // [{url, localUrl?}]
 let galleryIdx = 0;     // 当前显示索引
+const editor = document.getElementById('content');
+
+// 工具栏在鼠标按下时保留编辑区中的文字选区。
+document.querySelectorAll('.rich-toolbar button').forEach(button => button.addEventListener('mousedown', e => e.preventDefault()));
+document.querySelectorAll('[data-command]').forEach(button => button.addEventListener('click', () => {
+  editor.focus(); document.execCommand(button.dataset.command, false, null);
+}));
+document.querySelectorAll('[data-block]').forEach(button => button.addEventListener('click', () => {
+  editor.focus(); document.execCommand('formatBlock', false, button.dataset.block);
+}));
+document.getElementById('linkBtn').addEventListener('click', () => {
+  const url = prompt('输入链接地址（http:// 或 https://）');
+  if (!url) return;
+  if (!/^https?:\/\//i.test(url)) { alert('请输入有效的网页地址'); return; }
+  editor.focus(); document.execCommand('createLink', false, url);
+});
 
 // ---------- 初始化 ----------
 async function init() {
@@ -93,11 +117,10 @@ async function init() {
     const m = GALLERY_MARKER_RE.exec(a.content || '');
     if (m) {
       try { gallery = JSON.parse(m[1]); } catch(e) { gallery = []; }
-      // 从 textarea 内容里去掉画廊标记
-      document.getElementById('content').value = (a.content || '').replace(GALLERY_MARKER_RE, '').trim();
-    } else {
-      document.getElementById('content').value = a.content || '';
     }
+    const clean = (a.content || '').replace(GALLERY_MARKER_RE, '').trim();
+    if (clean.startsWith(RichText.marker)) editor.innerHTML = RichText.sanitize(clean.slice(RichText.marker.length));
+    else editor.innerText = clean; // 旧文章仍按纯文本载入，不把原文当作 HTML 执行。
   }
   renderGallery();
 }
@@ -107,7 +130,7 @@ init();
 function pickFile() { document.getElementById('fileInput').click(); }
 document.getElementById('fileInput').addEventListener('change', async function () {
   const file = this.files[0]; if (!file) return;
-  await uploadAndAdd(file);
+  await uploadAndAdd(file, true);
   this.value = '';
 });
 
@@ -119,25 +142,37 @@ document.getElementById('fileInputMulti').addEventListener('change', async funct
 });
 
 // 粘贴图片 → 加入画廊
-document.getElementById('content').addEventListener('paste', function (e) {
+editor.addEventListener('paste', function (e) {
   if (!e.clipboardData) return;
   const files = Array.from(e.clipboardData.files || []);
   const imgFiles = files.filter(f => f.type.startsWith('image/'));
   if (!imgFiles.length) return;
   e.preventDefault();
-  imgFiles.forEach(f => uploadAndAdd(f));
+  imgFiles.forEach(f => uploadAndAdd(f, true));
 });
 
-async function uploadAndAdd(file) {
+// 粘贴文本时剥离外部 HTML，避免把任意样式或脚本带入正文。
+editor.addEventListener('paste', function (e) {
+  if (Array.from(e.clipboardData?.files || []).some(f => f.type.startsWith('image/'))) return;
+  e.preventDefault();
+  document.execCommand('insertText', false, e.clipboardData?.getData('text/plain') || '');
+});
+
+async function uploadAndAdd(file, inline = false) {
   const hint = document.getElementById('uploadHint');
   hint.textContent = '上传中...'; hint.className = 'upload-hint uploading';
   try {
     const res = await App.api.upload(file);
     if (res.code !== 200) throw res;
     hint.textContent = '✓ 已添加'; hint.className = 'upload-hint ok';
-    gallery.push(res.data);
-    galleryIdx = gallery.length - 1;
-    renderGallery();
+    if (inline) {
+      editor.focus();
+      document.execCommand('insertImage', false, res.data);
+    } else {
+      gallery.push(res.data);
+      galleryIdx = gallery.length - 1;
+      renderGallery();
+    }
   } catch (e) {
     hint.textContent = '上传失败'; hint.className = 'upload-hint err';
   }
@@ -198,7 +233,9 @@ document.addEventListener('keydown', function (e) {
 // ---------- 提交（status: 1=发布 0=存草稿） ----------
 async function submit(saveStatus = 1) {
   const title = document.getElementById('title').value.trim();
-  let content = document.getElementById('content').value.trim();
+  const html = RichText.sanitize(editor.innerHTML).trim();
+  const plainText = editor.innerText.trim();
+  let content = RichText.marker + html;
   const summary = document.getElementById('summary').value.trim();
   const status = saveStatus === 0 ? 0 : 1;
   const errEl = document.getElementById('errorMsg');
@@ -206,7 +243,7 @@ async function submit(saveStatus = 1) {
 
   if (!title) { errEl.textContent = '标题不能为空'; return; }
   // 允许正文为空（只有图片画廊也可以）
-  if (!content && !gallery.length) { errEl.textContent = '正文和图片不能都为空'; return; }
+  if (!plainText && !editor.querySelector('img') && !gallery.length) { errEl.textContent = '正文和图片不能都为空'; return; }
 
   // 在 content 末尾注入画廊标记
   if (gallery.length) {
@@ -214,13 +251,23 @@ async function submit(saveStatus = 1) {
     content = content + '\n\n' + marker;
   }
 
-  const body = { title, content, summary: summary || content.substring(0, 100), status };
+  const body = { title, content, summary: summary || plainText.substring(0, 100), status };
   try {
     if (form.id) {
       body.id = form.id;
-      await App.api.update(body);
+      const res = await App.api.update(body);
+      if (status === 1 && res.data?.wechatMessage) {
+        alert(`博客文章已保存。${res.data.wechatMessage}`);
+        location.href = '/my.html';
+        return;
+      }
     } else {
-      await App.api.publish(body);
+      const res = await App.api.publish(body);
+      if (status === 1 && res.data?.wechatMessage) {
+        alert(`博客文章已发布。${res.data.wechatMessage}`);
+        location.href = '/my.html';
+        return;
+      }
     }
     alert(status === 1 ? (form.id ? '保存成功' : '发布成功') : '已存入草稿');
     location.href = '/my.html';

@@ -46,6 +46,7 @@
 </div>
 
 <script src="/js/common.js"></script>
+<script src="/js/rich-text.js"></script>
 <script>
 const GALLERY_MARKER_RE = /<!-- GAL:(\[.*?\]) -->/;
 let detailGallery = [];
@@ -92,7 +93,7 @@ async function loadDetail() {
             <a class="link danger" onclick="delArticle(${a.id})">🗑 删除</a>
           </span>` : ''}
       </div>
-      <div class="article-content">${renderContent(cleanContent)}</div>
+      <div class="article-content">${cleanContent.startsWith(RichText.marker) ? RichText.sanitize(cleanContent.slice(RichText.marker.length)) : renderContent(cleanContent)}</div>
       ${detailGallery.length ? renderDetailGallery() : ''}`;
   } catch (e) {
     detailBox.innerHTML = `<div class="empty">加载失败：${e.msg || e.message || ''}</div>`;

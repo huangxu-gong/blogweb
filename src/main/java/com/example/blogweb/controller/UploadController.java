@@ -20,6 +20,7 @@ public class UploadController {
     );
     @Value("${file.upload-path}")
     private String uploadPath;
+    /** 登录用户上传图片；接受 file 表单字段并返回 /uploads/ 下的访问路径。 */
     @PostMapping("/upload")
     public Result upload(@RequestParam("file") MultipartFile file) throws IOException {
         if (file == null || file.isEmpty()){

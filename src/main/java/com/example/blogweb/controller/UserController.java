@@ -14,16 +14,19 @@ import java.util.Map;
 public class UserController {
     @Autowired
     private UserService userService;
+    /** 注册用户；校验用户名和密码，密码加密后保存。 */
     @PostMapping("/register")
     public Result register(@RequestBody User user){
         return userService.register(user);
     }
+    /** 用户登录；校验账号状态并返回 JWT 及用户基本信息。 */
     @PostMapping("/login")
     public Result login(@RequestBody Map<String, String> params){
         String username = params.get("username");
         String password = params.get("password");
         return userService.login(username, password);
     }
+    /** 查询当前登录用户资料；从 Bearer Token 获取用户 ID。 */
     @GetMapping("/info")
     public Result info(HttpServletRequest request){
         String token = request.getHeader("Authorization");
@@ -38,6 +41,7 @@ public class UserController {
         }
         return Result.error(401, "请先登录");
     }
+    /** 更新当前用户的昵称、邮箱或头像，不修改用户名和密码。 */
     @PutMapping("/update")
     public Result update(@RequestBody Map<String, String> params, HttpServletRequest request){
         String token = request.getHeader("Authorization");

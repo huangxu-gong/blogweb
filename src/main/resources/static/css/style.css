@@ -656,6 +656,23 @@ textarea {
   margin-bottom: 10px;
 }
 
+.rich-toolbar { flex-wrap: wrap; }
+.rich-editor {
+  min-height: 320px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  line-height: 1.8;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+.rich-editor:focus { border-color: var(--violet); }
+.rich-editor:empty::before { content: attr(data-placeholder); color: var(--muted); pointer-events: none; }
+.rich-editor img { display: block; max-width: 100%; height: auto; margin: 12px 0; }
+.rich-editor blockquote { border-left: 3px solid var(--violet); padding-left: 12px; margin-left: 0; }
+
 .tool-btn {
   border: 1px solid var(--line);
   background: #f1f2fb;
