@@ -9,14 +9,30 @@
 <body class="wx-write-page">
 
 <div class="wx-topbar">
-  <div class="wx-top-left">
-    <a href="/index.html" class="wx-back">← 返回博客</a>
-    <span class="wx-top-sep"></span>
-    <span class="wx-brand">图文编辑</span>
-    <span id="formTitle" class="wx-doc-label">发布新文章</span>
-  </div>
+  <a href="/index.html" class="wx-logo" title="返回博客">
+    <span class="wx-logo-mark">◧</span><span class="wx-logo-text">公众号</span>
+  </a>
+  <nav class="wx-menu" aria-label="插入内容">
+    <button type="button" onclick="pickFile()">图片</button>
+    <button type="button" data-todo>视频</button>
+    <button type="button" data-todo>音频</button>
+    <button type="button" id="topLinkBtn">超链接</button>
+    <button type="button" data-todo>小程序</button>
+    <button type="button" data-todo>模板</button>
+    <button type="button" data-todo>投票</button>
+    <button type="button" data-todo>搜索</button>
+    <button type="button" data-todo>地理位置</button>
+    <button type="button" data-todo>视频号</button>
+    <button type="button" data-todo>账号名片</button>
+    <button type="button" data-todo>问答</button>
+    <button type="button" data-todo>礼物</button>
+    <button type="button" data-todo>收入变现</button>
+    <button type="button" class="wx-menu-more" data-todo>···</button>
+  </nav>
   <div class="wx-top-right">
     <span class="wx-top-hint" id="uploadHint"></span>
+    <button type="button" class="wx-top-icon" title="问题反馈" onclick="alert('如需帮助请联系博主');">▤</button>
+    <span class="wx-top-avatar" title="hx未来可期">博</span>
   </div>
 </div>
 
@@ -46,10 +62,10 @@
       <div class="wx-side-title">历史版本</div>
       <table class="wx-history-table">
         <thead>
-          <tr><th>保存时间</th><th>来源</th><th>操作</th></tr>
+          <tr><th>保存时间</th><th>操作人</th><th>来源</th><th>操作</th></tr>
         </thead>
         <tbody id="historyBody">
-          <tr><td colspan="3" class="wx-empty-history">暂无记录</td></tr>
+          <tr><td colspan="4" class="wx-empty-history">暂无记录</td></tr>
         </tbody>
       </table>
     </section>
@@ -59,17 +75,25 @@
   <main class="wx-main">
     <div class="wx-canvas">
       <div class="wx-formatbar rich-toolbar" aria-label="正文格式工具栏">
+        <button type="button" class="wx-fmt-btn" data-command="undo" title="撤销">↺</button>
+        <button type="button" class="wx-fmt-btn" data-command="redo" title="重做">↻</button>
+        <button type="button" class="wx-fmt-btn" data-command="removeFormat" title="清除格式">⌫</button>
+        <span class="wx-fmt-sep"></span>
         <span class="wx-font-size">17px</span>
         <span class="wx-fmt-sep"></span>
         <button type="button" class="wx-fmt-btn" data-command="bold" title="加粗"><b>B</b></button>
         <button type="button" class="wx-fmt-btn" data-command="italic" title="斜体"><i>I</i></button>
         <button type="button" class="wx-fmt-btn" data-command="underline" title="下划线"><u>U</u></button>
         <button type="button" class="wx-fmt-btn" data-command="strikeThrough" title="删除线"><s>S</s></button>
+        <button type="button" class="wx-fmt-btn wx-color-btn" id="foreColorBtn" title="字体颜色"><span class="wx-color-a">A</span><span class="wx-color-underline"></span></button>
+        <input type="color" id="foreColorInput" value="#333333" style="position:absolute;width:0;height:0;opacity:0;border:0;padding:0;">
         <span class="wx-fmt-sep"></span>
-        <button type="button" class="wx-fmt-btn" data-block="h2" title="标题">A</button>
+        <button type="button" class="wx-fmt-btn" data-block="h2" title="标题">H</button>
         <button type="button" class="wx-fmt-btn" data-block="blockquote" title="引用">❝</button>
         <button type="button" class="wx-fmt-btn" data-command="insertUnorderedList" title="无序列表">☰</button>
         <button type="button" class="wx-fmt-btn" data-command="insertOrderedList" title="有序列表">☷</button>
+        <button type="button" class="wx-fmt-btn" data-command="justifyLeft" title="左对齐">≡</button>
+        <button type="button" class="wx-fmt-btn" data-command="justifyCenter" title="居中">≣</button>
         <span class="wx-fmt-sep"></span>
         <button type="button" class="wx-fmt-btn" id="linkBtn" title="链接">🔗</button>
         <button type="button" class="wx-fmt-btn" onclick="pickFile()" title="插入图片">▣</button>
@@ -77,7 +101,8 @@
       </div>
 
       <div class="wx-title-row">
-        <input id="title" type="text" placeholder="请输入标题（建议 6～30 字）" maxlength="100">
+        <input id="title" type="text" placeholder="标题" maxlength="100">
+        <span id="formTitle" class="wx-doc-label wx-doc-status">发布新文章</span>
       </div>
 
       <div id="errorMsg" class="wx-error"></div>
@@ -95,6 +120,7 @@
       <input type="file" id="fileInput" accept="image/*" style="display:none">
       <input type="file" id="fileInputMulti" accept="image/*" multiple style="display:none">
     </div>
+    <button type="button" class="wx-quick-format" onclick="quickFormat()" title="一键排版">⚡ 一键排版</button>
   </main>
 
   <aside class="wx-float-help" title="问题反馈">?<span>问题<br>反馈</span></aside>
@@ -108,9 +134,9 @@
     <span id="wordCount">0</span> 字
   </div>
   <div class="wx-bottom-actions">
-    <button type="button" class="wx-btn wx-btn-ghost" onclick="submit(0)">保存为草稿</button>
+    <button type="button" class="wx-btn wx-btn-primary" onclick="submit(0)" id="draftBtn">保存为草稿</button>
     <button type="button" class="wx-btn wx-btn-ghost" onclick="previewArticle()">预览</button>
-    <button type="button" class="wx-btn wx-btn-primary" onclick="submit(1)" id="submitBtn">发表</button>
+    <button type="button" class="wx-btn wx-btn-ghost" onclick="submit(1)" id="submitBtn">发表</button>
   </div>
 </div>
 
@@ -158,12 +184,41 @@ document.querySelectorAll('[data-command]').forEach(button => button.addEventLis
 document.querySelectorAll('[data-block]').forEach(button => button.addEventListener('click', () => {
   editor.focus(); document.execCommand('formatBlock', false, button.dataset.block); updateCounts();
 }));
-document.getElementById('linkBtn').addEventListener('click', () => {
+function insertLink() {
   const url = prompt('输入链接地址（http:// 或 https://）');
   if (!url) return;
   if (!/^https?:\/\//i.test(url)) { alert('请输入有效的网页地址'); return; }
   editor.focus(); document.execCommand('createLink', false, url);
+}
+document.getElementById('linkBtn').addEventListener('click', insertLink);
+document.getElementById('topLinkBtn').addEventListener('click', insertLink);
+
+// 顶部暂未接入的菜单项给出友好提示
+document.querySelectorAll('[data-todo]').forEach(button => button.addEventListener('click', () => {
+  alert('「' + button.textContent.trim() + '」功能暂未开放');
+}));
+
+// 字体颜色
+const foreColorInput = document.getElementById('foreColorInput');
+document.getElementById('foreColorBtn').addEventListener('click', () => foreColorInput.click());
+foreColorInput.addEventListener('input', () => {
+  editor.focus();
+  document.execCommand('foreColor', false, foreColorInput.value);
 });
+
+// 一键排版：统一正文段落的行距与段间距
+function quickFormat() {
+  editor.querySelectorAll('p,div').forEach(el => {
+    el.style.lineHeight = '1.9';
+    el.style.margin = '0 0 14px';
+  });
+  document.getElementById('uploadHint').textContent = '✓ 已排版';
+  document.getElementById('uploadHint').className = 'wx-hint ok';
+  setTimeout(() => {
+    document.getElementById('uploadHint').textContent = '';
+    document.getElementById('uploadHint').className = 'wx-hint';
+  }, 2000);
+}
 
 // ---------- 字数 / 摘要 / 封面 ----------
 function pad(n) { return String(n).padStart(2, '0'); }
@@ -212,7 +267,7 @@ async function init() {
     if (clean.startsWith(RichText.marker)) editor.innerHTML = RichText.sanitize(clean.slice(RichText.marker.length));
     else editor.innerText = clean;
     document.getElementById('historyBody').innerHTML =
-      `<tr><td>${nowText()}</td><td>API</td><td>当前版本</td></tr>`;
+      `<tr><td>${nowText()}</td><td>未知</td><td>API</td><td>当前版本</td></tr>`;
   }
   renderGallery();
   updateCounts();
