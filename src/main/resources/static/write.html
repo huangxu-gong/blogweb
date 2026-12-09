@@ -1,4 +1,4 @@
-﻿﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
@@ -6,55 +6,111 @@
   <title>写文章 - 个人博客</title>
   <link rel="stylesheet" href="/css/style.css">
 </head>
-<body class="with-sidebar" data-active="write">
+<body class="wx-write-page">
 
-<div class="write-box">
-  <a href="javascript:history.back()" class="link" style="margin-bottom:14px">← 返回</a>
-  <h2 id="formTitle">发布新文章</h2>
-  <div id="errorMsg" class="error"></div>
-
-  <div class="form-item">
-    <label for="title">标题</label>
-    <input id="title" type="text" placeholder="给文章起个好标题">
+<div class="wx-topbar">
+  <div class="wx-top-left">
+    <a href="/index.html" class="wx-back">← 返回博客</a>
+    <span class="wx-top-sep"></span>
+    <span class="wx-brand">图文编辑</span>
+    <span id="formTitle" class="wx-doc-label">发布新文章</span>
   </div>
-
-  <div class="form-item">
-    <label for="summary">摘要</label>
-    <input id="summary" type="text" placeholder="可选，留空将自动从正文截取">
+  <div class="wx-top-right">
+    <span class="wx-top-hint" id="uploadHint"></span>
   </div>
+</div>
 
-  <div class="editor-toolbar rich-toolbar" aria-label="正文格式工具栏">
-    <button type="button" class="tool-btn" data-command="bold" title="加粗">B</button>
-    <button type="button" class="tool-btn" data-command="italic" title="斜体"><i>I</i></button>
-    <button type="button" class="tool-btn" data-command="underline" title="下划线"><u>U</u></button>
-    <button type="button" class="tool-btn" data-block="h2">标题</button>
-    <button type="button" class="tool-btn" data-block="blockquote">引用</button>
-    <button type="button" class="tool-btn" data-command="insertUnorderedList">列表</button>
-    <button type="button" class="tool-btn" id="linkBtn">链接</button>
-    <button type="button" class="tool-btn" onclick="pickFile()">📷 插入图片</button>
-    <button type="button" class="tool-btn" onclick="pickFileMulti()">📁 批量上传</button>
-    <span class="upload-hint" id="uploadHint"></span>
-    <input type="file" id="fileInput" accept="image/*" style="display:none">
-    <input type="file" id="fileInputMulti" accept="image/*" multiple style="display:none">
-  </div>
+<div class="wx-workspace">
+  <!-- 左侧：素材 / 封面 / 历史版本 -->
+  <aside class="wx-side">
+    <section class="wx-side-card wx-account-card">
+      <div class="wx-account-head">
+        <span class="wx-avatar">博</span>
+        <span class="wx-account-name">hx未来可期</span>
+      </div>
+      <div class="wx-cover" id="coverPreview" title="正文第一张图片将作为封面">
+        <span class="wx-cover-placeholder">封面预览</span>
+      </div>
+      <a href="/write.html" class="wx-new-content">+ 新建内容</a>
+    </section>
 
-  <!-- 图片画廊（缩略图网格，点击放大） -->
-  <div class="gallery-wrap" id="galleryWrap" style="display:none">
-    <div class="gallery-head">
-      <span>图片 <span id="galleryCount" class="gallery-count">0</span></span>
-      <button type="button" class="gallery-clear" onclick="clearGallery()">清空</button>
+    <section class="wx-side-card wx-gallery-card" id="galleryWrap" style="display:none">
+      <div class="wx-side-title">
+        <span>图片素材 <span id="galleryCount" class="wx-count">0</span></span>
+        <button type="button" class="wx-text-btn" onclick="clearGallery()">清空</button>
+      </div>
+      <div class="gallery-grid" id="galleryGrid"></div>
+    </section>
+
+    <section class="wx-side-card wx-history-card">
+      <div class="wx-side-title">历史版本</div>
+      <table class="wx-history-table">
+        <thead>
+          <tr><th>保存时间</th><th>来源</th><th>操作</th></tr>
+        </thead>
+        <tbody id="historyBody">
+          <tr><td colspan="3" class="wx-empty-history">暂无记录</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </aside>
+
+  <!-- 中间：白色编辑画布 -->
+  <main class="wx-main">
+    <div class="wx-canvas">
+      <div class="wx-formatbar rich-toolbar" aria-label="正文格式工具栏">
+        <span class="wx-font-size">17px</span>
+        <span class="wx-fmt-sep"></span>
+        <button type="button" class="wx-fmt-btn" data-command="bold" title="加粗"><b>B</b></button>
+        <button type="button" class="wx-fmt-btn" data-command="italic" title="斜体"><i>I</i></button>
+        <button type="button" class="wx-fmt-btn" data-command="underline" title="下划线"><u>U</u></button>
+        <button type="button" class="wx-fmt-btn" data-command="strikeThrough" title="删除线"><s>S</s></button>
+        <span class="wx-fmt-sep"></span>
+        <button type="button" class="wx-fmt-btn" data-block="h2" title="标题">A</button>
+        <button type="button" class="wx-fmt-btn" data-block="blockquote" title="引用">❝</button>
+        <button type="button" class="wx-fmt-btn" data-command="insertUnorderedList" title="无序列表">☰</button>
+        <button type="button" class="wx-fmt-btn" data-command="insertOrderedList" title="有序列表">☷</button>
+        <span class="wx-fmt-sep"></span>
+        <button type="button" class="wx-fmt-btn" id="linkBtn" title="链接">🔗</button>
+        <button type="button" class="wx-fmt-btn" onclick="pickFile()" title="插入图片">▣</button>
+        <button type="button" class="wx-fmt-btn" onclick="pickFileMulti()" title="批量上传">▤</button>
+      </div>
+
+      <div class="wx-title-row">
+        <input id="title" type="text" placeholder="请输入标题（建议 6～30 字）" maxlength="100">
+      </div>
+
+      <div id="errorMsg" class="wx-error"></div>
+
+      <div id="content" class="rich-editor wx-editor" contenteditable="true" role="textbox" aria-label="文章正文" aria-multiline="true" data-placeholder="从这里开始写正文"></div>
+
+      <div class="wx-summary-row">
+        <div class="wx-summary-thumb" id="summaryThumb"></div>
+        <div class="wx-summary-field">
+          <input id="summary" type="text" maxlength="120" placeholder="摘要，不填则默认取正文开头部分文字，摘要会在转发卡片展示。">
+          <div class="wx-summary-count"><span id="summaryCount">0</span>/120</div>
+        </div>
+      </div>
+
+      <input type="file" id="fileInput" accept="image/*" style="display:none">
+      <input type="file" id="fileInputMulti" accept="image/*" multiple style="display:none">
     </div>
-    <div class="gallery-grid" id="galleryGrid"></div>
-  </div>
+  </main>
 
-  <div class="form-item" style="margin-bottom:0">
-    <div id="content" class="rich-editor" contenteditable="true" role="textbox" aria-label="文章正文" aria-multiline="true" data-placeholder="开始写作吧... 支持标题、加粗、列表、链接和图片"></div>
-  </div>
+  <aside class="wx-float-help" title="问题反馈">?<span>问题<br>反馈</span></aside>
+</div>
 
-  <div class="actions">
-    <button class="btn" onclick="submit(1)" id="submitBtn">发布</button>
-    <button class="btn btn-outline" onclick="submit(0)">存草稿</button>
-    <span class="tip" style="margin:0">单张图片插入正文，批量上传保存在下方画廊</span>
+<!-- 底部操作栏 -->
+<div class="wx-bottombar">
+  <div class="wx-status">
+    <span id="saveTime">--:--</span> 已保存
+    <span class="wx-status-sep">正文</span>
+    <span id="wordCount">0</span> 字
+  </div>
+  <div class="wx-bottom-actions">
+    <button type="button" class="wx-btn wx-btn-ghost" onclick="submit(0)">保存为草稿</button>
+    <button type="button" class="wx-btn wx-btn-ghost" onclick="previewArticle()">预览</button>
+    <button type="button" class="wx-btn wx-btn-primary" onclick="submit(1)" id="submitBtn">发表</button>
   </div>
 </div>
 
@@ -65,6 +121,15 @@
   <img id="lightboxImg" src="" alt="">
   <button class="lightbox-nav lightbox-next" onclick="event.stopPropagation();lightboxNext()">›</button>
   <div class="lightbox-counter" id="lightboxCounter"></div>
+</div>
+
+<!-- 预览弹层 -->
+<div class="wx-preview" id="previewOverlay" style="display:none" onclick="closePreview(event)">
+  <div class="wx-preview-panel" onclick="event.stopPropagation()">
+    <button class="wx-preview-close" onclick="closePreview()">×</button>
+    <h1 id="previewTitle"></h1>
+    <div class="wx-preview-content" id="previewContent"></div>
+  </div>
 </div>
 
 <script src="/js/common.js"></script>
@@ -81,17 +146,17 @@ if (!App.store.isLogin) {
 const GALLERY_MARKER_RE = /<!-- GAL:(\[.*?\]) -->/;
 
 let form = { id: null, title: '', content: '', summary: '', status: 1 };
-let gallery = [];       // [{url, localUrl?}]
-let galleryIdx = 0;     // 当前显示索引
+let gallery = [];
+let galleryIdx = 0;
 const editor = document.getElementById('content');
 
 // 工具栏在鼠标按下时保留编辑区中的文字选区。
 document.querySelectorAll('.rich-toolbar button').forEach(button => button.addEventListener('mousedown', e => e.preventDefault()));
 document.querySelectorAll('[data-command]').forEach(button => button.addEventListener('click', () => {
-  editor.focus(); document.execCommand(button.dataset.command, false, null);
+  editor.focus(); document.execCommand(button.dataset.command, false, null); updateCounts();
 }));
 document.querySelectorAll('[data-block]').forEach(button => button.addEventListener('click', () => {
-  editor.focus(); document.execCommand('formatBlock', false, button.dataset.block);
+  editor.focus(); document.execCommand('formatBlock', false, button.dataset.block); updateCounts();
 }));
 document.getElementById('linkBtn').addEventListener('click', () => {
   const url = prompt('输入链接地址（http:// 或 https://）');
@@ -99,6 +164,32 @@ document.getElementById('linkBtn').addEventListener('click', () => {
   if (!/^https?:\/\//i.test(url)) { alert('请输入有效的网页地址'); return; }
   editor.focus(); document.execCommand('createLink', false, url);
 });
+
+// ---------- 字数 / 摘要 / 封面 ----------
+function pad(n) { return String(n).padStart(2, '0'); }
+function nowText() { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+function updateCounts() {
+  const words = editor.innerText.replace(/\s/g, '').length;
+  document.getElementById('wordCount').textContent = words;
+  document.getElementById('summaryCount').textContent = document.getElementById('summary').value.length;
+  const img = editor.querySelector('img');
+  const cover = document.getElementById('coverPreview');
+  const thumb = document.getElementById('summaryThumb');
+  if (img) {
+    cover.style.backgroundImage = `url("${img.src}")`;
+    thumb.style.backgroundImage = `url("${img.src}")`;
+    cover.classList.add('has-cover');
+    thumb.classList.add('has-cover');
+  } else {
+    cover.style.backgroundImage = '';
+    thumb.style.backgroundImage = '';
+    cover.classList.remove('has-cover');
+    thumb.classList.remove('has-cover');
+  }
+}
+editor.addEventListener('input', updateCounts);
+document.getElementById('summary').addEventListener('input', updateCounts);
+document.getElementById('saveTime').textContent = nowText();
 
 // ---------- 初始化 ----------
 async function init() {
@@ -112,17 +203,19 @@ async function init() {
     if (a.status === 0) document.getElementById('formTitle').textContent = '编辑草稿';
     document.getElementById('title').value = a.title || '';
     document.getElementById('summary').value = a.summary || '';
-        document.getElementById('submitBtn').textContent = '保存修改';
-    // 从 content 里提取画廊
+    document.getElementById('submitBtn').textContent = '保存修改';
     const m = GALLERY_MARKER_RE.exec(a.content || '');
     if (m) {
       try { gallery = JSON.parse(m[1]); } catch(e) { gallery = []; }
     }
     const clean = (a.content || '').replace(GALLERY_MARKER_RE, '').trim();
     if (clean.startsWith(RichText.marker)) editor.innerHTML = RichText.sanitize(clean.slice(RichText.marker.length));
-    else editor.innerText = clean; // 旧文章仍按纯文本载入，不把原文当作 HTML 执行。
+    else editor.innerText = clean;
+    document.getElementById('historyBody').innerHTML =
+      `<tr><td>${nowText()}</td><td>API</td><td>当前版本</td></tr>`;
   }
   renderGallery();
+  updateCounts();
 }
 init();
 
@@ -141,7 +234,6 @@ document.getElementById('fileInputMulti').addEventListener('change', async funct
   this.value = '';
 });
 
-// 粘贴图片 → 加入画廊
 editor.addEventListener('paste', function (e) {
   if (!e.clipboardData) return;
   const files = Array.from(e.clipboardData.files || []);
@@ -151,41 +243,41 @@ editor.addEventListener('paste', function (e) {
   imgFiles.forEach(f => uploadAndAdd(f, true));
 });
 
-// 粘贴文本时剥离外部 HTML，避免把任意样式或脚本带入正文。
 editor.addEventListener('paste', function (e) {
   if (Array.from(e.clipboardData?.files || []).some(f => f.type.startsWith('image/'))) return;
   e.preventDefault();
   document.execCommand('insertText', false, e.clipboardData?.getData('text/plain') || '');
+  updateCounts();
 });
 
 async function uploadAndAdd(file, inline = false) {
   const hint = document.getElementById('uploadHint');
-  hint.textContent = '上传中...'; hint.className = 'upload-hint uploading';
+  hint.textContent = '上传中...'; hint.className = 'wx-hint uploading';
   try {
     const res = await App.api.upload(file);
     if (res.code !== 200) throw res;
-    hint.textContent = '✓ 已添加'; hint.className = 'upload-hint ok';
+    hint.textContent = '✓ 已添加'; hint.className = 'wx-hint ok';
     if (inline) {
       editor.focus();
       document.execCommand('insertImage', false, res.data);
+      updateCounts();
     } else {
       gallery.push(res.data);
       galleryIdx = gallery.length - 1;
       renderGallery();
     }
   } catch (e) {
-    hint.textContent = '上传失败'; hint.className = 'upload-hint err';
+    hint.textContent = '上传失败'; hint.className = 'wx-hint err';
   }
-  setTimeout(() => { hint.textContent = ''; hint.className = 'upload-hint'; }, 2000);
+  setTimeout(() => { hint.textContent = ''; hint.className = 'wx-hint'; }, 2000);
 }
 
-// ---------- 画廊渲染（缩略图网格） ----------
+// ---------- 画廊 ----------
 function renderGallery() {
   const wrap = document.getElementById('galleryWrap');
   if (!gallery.length) { wrap.style.display = 'none'; return; }
   wrap.style.display = 'block';
   document.getElementById('galleryCount').textContent = gallery.length;
-
   document.getElementById('galleryGrid').innerHTML = gallery.map((url, i) => `
     <div class="gallery-thumb" onclick="openLightbox(${i})">
       <img src="${url}" alt="">
@@ -204,7 +296,7 @@ function clearGallery() {
   gallery = []; renderGallery();
 }
 
-// ---------- Lightbox 全屏预览 ----------
+// ---------- Lightbox ----------
 function openLightbox(idx) {
   galleryIdx = idx;
   const lb = document.getElementById('lightbox');
@@ -221,14 +313,27 @@ function closeLightbox(e) {
 function lightboxPrev() { if (gallery.length < 2) return; galleryIdx = (galleryIdx - 1 + gallery.length) % gallery.length; openLightbox(galleryIdx); }
 function lightboxNext() { if (gallery.length < 2) return; galleryIdx = (galleryIdx + 1) % gallery.length; openLightbox(galleryIdx); }
 
-// 键盘支持
 document.addEventListener('keydown', function (e) {
   if (document.getElementById('lightbox').style.display === 'flex') {
     if (e.key === 'ArrowLeft') lightboxPrev();
     else if (e.key === 'ArrowRight') lightboxNext();
     else if (e.key === 'Escape') closeLightbox();
+  } else if (document.getElementById('previewOverlay').style.display === 'flex' && e.key === 'Escape') {
+    closePreview();
   }
 });
+
+// ---------- 预览 ----------
+function previewArticle() {
+  const title = document.getElementById('title').value.trim() || '未命名文章';
+  document.getElementById('previewTitle').textContent = title;
+  document.getElementById('previewContent').innerHTML = RichText.sanitize(editor.innerHTML) || '<p style="color:#98a0b8">（正文为空）</p>';
+  document.getElementById('previewOverlay').style.display = 'flex';
+}
+function closePreview(e) {
+  if (e && e.target.id !== 'previewOverlay') return;
+  document.getElementById('previewOverlay').style.display = 'none';
+}
 
 // ---------- 提交（status: 1=发布 0=存草稿） ----------
 async function submit(saveStatus = 1) {
@@ -242,16 +347,15 @@ async function submit(saveStatus = 1) {
   errEl.textContent = '';
 
   if (!title) { errEl.textContent = '标题不能为空'; return; }
-  // 允许正文为空（只有图片画廊也可以）
   if (!plainText && !editor.querySelector('img') && !gallery.length) { errEl.textContent = '正文和图片不能都为空'; return; }
 
-  // 在 content 末尾注入画廊标记
   if (gallery.length) {
     const marker = `<!-- GAL:${JSON.stringify(gallery)} -->`;
     content = content + '\n\n' + marker;
   }
 
   const body = { title, content, summary: summary || plainText.substring(0, 100), status };
+  document.getElementById('saveTime').textContent = nowText();
   try {
     if (form.id) {
       body.id = form.id;
