@@ -17,6 +17,21 @@ public class ArticleService {
     private UserMapper userMapper;
     @Autowired
     private WeChatPublishService weChatPublishService;
+
+    /**
+     * 按 UTF-16 长度截断文本，但不会把 emoji 的代理对切成半个字符。
+     * 否则孤立的高位代理写入 utf8mb4 时会报 Incorrect string value 或变成乱码。
+     */
+    private static String truncate(String text, int max) {
+        if (text == null) return null;
+        if (text.length() <= max) return text;
+        int end = max;
+        if (Character.isHighSurrogate(text.charAt(end - 1))) {
+            end--;
+        }
+        return text.substring(0, end);
+    }
+
     public Result publish(Article article, Long userId) {
         if (article.getTitle() == null || article.getTitle().trim().isEmpty()) {
             return Result.error("标题不能为空");
@@ -28,7 +43,7 @@ public class ArticleService {
         if (article.getSummary() == null || article.getSummary().trim().isEmpty()) {
             String content = article.getContent();
             if (content.length() > 150) {
-                article.setSummary(content.substring(0, 150));
+                article.setSummary(truncate(content, 150));
             } else {
                 article.setSummary(content);
             }
@@ -109,7 +124,7 @@ public class ArticleService {
             // 内容变了且没传摘要时，重新生成摘要
             if (article.getSummary() == null || article.getSummary().trim().isEmpty()) {
                 String content = article.getContent();
-                old.setSummary(content.length() > 150 ? content.substring(0, 150) + "..." : content);
+                old.setSummary(content.length() > 150 ? truncate(content, 150) + "..." : content);
             }
         }
         if (article.getSummary() != null && !article.getSummary().trim().isEmpty()) {

@@ -87,6 +87,7 @@
         <button type="button" class="wx-fmt-btn" data-command="strikeThrough" title="删除线"><s>S</s></button>
         <button type="button" class="wx-fmt-btn wx-color-btn" id="foreColorBtn" title="字体颜色"><span class="wx-color-a">A</span><span class="wx-color-underline"></span></button>
         <input type="color" id="foreColorInput" value="#333333" style="position:absolute;width:0;height:0;opacity:0;border:0;padding:0;">
+        <button type="button" class="wx-fmt-btn" id="emojiBtn" title="插入表情" aria-haspopup="true" aria-expanded="false">☺</button>
         <span class="wx-fmt-sep"></span>
         <button type="button" class="wx-fmt-btn" data-block="h2" title="标题">H</button>
         <button type="button" class="wx-fmt-btn" data-block="blockquote" title="引用">❝</button>
@@ -138,6 +139,17 @@
     <button type="button" class="wx-btn wx-btn-ghost" onclick="previewArticle()">预览</button>
     <button type="button" class="wx-btn wx-btn-ghost" onclick="submit(1)" id="submitBtn">发表</button>
   </div>
+</div>
+
+<!-- 表情选择面板 -->
+<div class="wx-emoji-panel" id="emojiPanel" role="dialog" aria-label="插入表情">
+  <div class="wx-emoji-tabs" id="emojiTabs">
+    <button type="button" class="wx-emoji-tab active" data-cat="face">表情</button>
+    <button type="button" class="wx-emoji-tab" data-cat="gesture">手势</button>
+    <button type="button" class="wx-emoji-tab" data-cat="symbol">符号</button>
+    <button type="button" class="wx-emoji-tab" data-cat="life">生活</button>
+  </div>
+  <div class="wx-emoji-grid" id="emojiGrid"></div>
 </div>
 
 <!-- 全屏图片预览 Lightbox -->
@@ -206,6 +218,108 @@ foreColorInput.addEventListener('input', () => {
   document.execCommand('foreColor', false, foreColorInput.value);
 });
 
+// ---------- 表情面板 ----------
+const EMOJIS = {
+  face: ['😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','😉','😊','😇','🥰','😍','🤩','😘','😗','😙','🥲','😋','😛','😜','🤪','😝','🤑','🤗','🤭','🤫','🤔','🤐','🤨','😐','😑','😶','😏','😒','🙄','😬','🤥','😌','😔','😪','🤤','😴','😷','🤒','🤕','🤢','🤮','🥵','🥶','😵','🤯','🤠','🥳','😎','🤓','🧐','😕','😟','🙁','😮','😯','😲','😳','🥺','😨','😰','😥','😢','😭','😱','😖','😣','😞','😓','😩','😫','🥱','😤','😡','😠','🤬','😈','👿','💀','🤡','👻','👽','🤖'],
+  gesture: ['👍','👎','👌','✌️','🤞','🤟','🤘','🤙','👈','👉','👆','👇','☝️','✋','🤚','🖐️','🖖','👋','🤝','🙏','💪','🦾','👏','🙌','👐','🤲','🤜','🤛','✊','👊','🫶','👀','🫡'],
+  symbol: ['❤️','🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','❣️','💕','💞','💓','💗','💖','💘','💝','✨','⭐','🌟','💫','⚡','🔥','💥','💦','💨','🎉','🎊','🎈','🎁','🏆','🥇','💯','✅','❌','⚠️','❓','❗','💡','📌','🔔'],
+  life: ['🌸','🌹','🌺','🌻','🌼','🌷','🌱','🌿','🍀','🍁','🍂','🌊','☀️','⛅','🌧️','⛈️','❄️','🌈','🍎','🍊','🍋','🍉','🍇','🍓','🍑','🍍','🥑','🍞','🍕','🍔','🍟','🍜','🍚','🍰','🎂','🍫','🍦','☕','🍵','🍺','🍻','🥂','🍷','🐱','🐶','🐼','🐨','🦊','🐰','🐻','🦁','🐯','🐷','🐸','🐵','🐔','🐧','🦄','🐬','🐳','🦋','🌙']
+};
+
+const emojiPanel = document.getElementById('emojiPanel');
+const emojiGrid = document.getElementById('emojiGrid');
+const emojiBtn = document.getElementById('emojiBtn');
+let savedRange = null;
+
+function renderEmoji(cat) {
+  emojiGrid.innerHTML = (EMOJIS[cat] || []).map(ch =>
+    `<button type="button" class="wx-emoji-item" data-emoji="${ch}">${ch}</button>`
+  ).join('');
+}
+renderEmoji('face');
+
+function saveSelection() {
+  const sel = window.getSelection();
+  if (sel && sel.rangeCount && editor.contains(sel.anchorNode)) {
+    savedRange = sel.getRangeAt(0).cloneRange();
+  }
+}
+editor.addEventListener('keyup', saveSelection);
+editor.addEventListener('mouseup', saveSelection);
+editor.addEventListener('input', saveSelection);
+
+function restoreSelection() {
+  editor.focus();
+  if (!savedRange) return;
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(savedRange);
+}
+
+// 用 insertText 写入，能正确处理由代理对组成的 emoji；
+// 极少数浏览器不支持时降级为 Range 手动插入。
+function insertEmoji(ch) {
+  restoreSelection();
+  let done = false;
+  try { done = document.execCommand('insertText', false, ch); } catch (_) { done = false; }
+  if (!done) {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount) {
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      const node = document.createTextNode(ch);
+      range.insertNode(node);
+      range.setStartAfter(node);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+  }
+  saveSelection();
+  updateCounts();
+  document.getElementById('saveTime').textContent = nowText();
+}
+
+function toggleEmojiPanel(force) {
+  const open = force !== undefined ? force : !emojiPanel.classList.contains('open');
+  if (open) saveSelection();
+  emojiPanel.classList.toggle('open', open);
+  emojiBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open) {
+    const rect = emojiBtn.getBoundingClientRect();
+    const width = 336;
+    const left = Math.max(12, Math.min(rect.left - 60, window.innerWidth - width - 12));
+    emojiPanel.style.top = (rect.bottom + 8) + 'px';
+    emojiPanel.style.left = left + 'px';
+  }
+}
+
+emojiBtn.addEventListener('click', e => { e.stopPropagation(); toggleEmojiPanel(); });
+
+document.getElementById('emojiTabs').addEventListener('click', e => {
+  const tab = e.target.closest('.wx-emoji-tab');
+  if (!tab) return;
+  e.preventDefault();
+  document.querySelectorAll('.wx-emoji-tab').forEach(t => t.classList.toggle('active', t === tab));
+  renderEmoji(tab.dataset.cat);
+});
+
+emojiGrid.addEventListener('click', e => {
+  const item = e.target.closest('.wx-emoji-item');
+  if (!item) return;
+  e.preventDefault();
+  insertEmoji(item.dataset.emoji);
+});
+
+document.addEventListener('click', e => {
+  if (emojiPanel.classList.contains('open') && !emojiPanel.contains(e.target) && e.target !== emojiBtn) {
+    toggleEmojiPanel(false);
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && emojiPanel.classList.contains('open')) toggleEmojiPanel(false);
+});
+
 // 一键排版：统一正文段落的行距与段间距
 function quickFormat() {
   editor.querySelectorAll('p,div').forEach(el => {
@@ -223,6 +337,17 @@ function quickFormat() {
 // ---------- 字数 / 摘要 / 封面 ----------
 function pad(n) { return String(n).padStart(2, '0'); }
 function nowText() { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+
+// 按 UTF-16 长度截断，但避免把 emoji 的代理对切成半个字符。
+function safeTruncate(str, max) {
+  if (!str) return '';
+  if (str.length <= max) return str;
+  let end = max;
+  const code = str.charCodeAt(end - 1);
+  if (code >= 0xD800 && code <= 0xDBFF) end -= 1;
+  return str.slice(0, end);
+}
+
 function updateCounts() {
   const words = editor.innerText.replace(/\s/g, '').length;
   document.getElementById('wordCount').textContent = words;
@@ -409,8 +534,10 @@ async function submit(saveStatus = 1) {
     content = content + '\n\n' + marker;
   }
 
-  const body = { title, content, summary: summary || plainText.substring(0, 100), status };
+  const body = { title, content, summary: summary || safeTruncate(plainText, 100), status };
   document.getElementById('saveTime').textContent = nowText();
+  const btn = document.getElementById(status === 1 ? 'submitBtn' : 'draftBtn');
+  if (btn) btn.disabled = true;
   try {
     if (form.id) {
       body.id = form.id;
@@ -430,7 +557,13 @@ async function submit(saveStatus = 1) {
     }
     alert(status === 1 ? (form.id ? '保存成功' : '发布成功') : '已存入草稿');
     location.href = '/my.html';
-  } catch (e) {}
+  } catch (e) {
+    const msg = e && (e.msg || e.message);
+    errEl.textContent = msg ? `保存失败：${msg}` : '保存失败，请检查网络后重试';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 </script>
 </body>
