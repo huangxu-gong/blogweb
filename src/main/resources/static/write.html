@@ -79,7 +79,7 @@
         <button type="button" class="wx-fmt-btn" data-command="redo" title="重做">↻</button>
         <button type="button" class="wx-fmt-btn" data-command="removeFormat" title="清除格式">⌫</button>
         <span class="wx-fmt-sep"></span>
-        <span class="wx-font-size">17px</span>
+        <span class="wx-font-size">16px</span>
         <span class="wx-fmt-sep"></span>
         <button type="button" class="wx-fmt-btn" data-command="bold" title="加粗"><b>B</b></button>
         <button type="button" class="wx-fmt-btn" data-command="italic" title="斜体"><i>I</i></button>
@@ -191,7 +191,11 @@ const editor = document.getElementById('content');
 // 工具栏在鼠标按下时保留编辑区中的文字选区。
 document.querySelectorAll('.rich-toolbar button').forEach(button => button.addEventListener('mousedown', e => e.preventDefault()));
 document.querySelectorAll('[data-command]').forEach(button => button.addEventListener('click', () => {
-  editor.focus(); document.execCommand(button.dataset.command, false, null); updateCounts();
+  editor.focus();
+  if (['justifyLeft', 'justifyCenter', 'justifyRight'].includes(button.dataset.command)) {
+    try { document.execCommand('styleWithCSS', false, true); } catch (_) {}
+  }
+  document.execCommand(button.dataset.command, false, null); updateCounts();
 }));
 document.querySelectorAll('[data-block]').forEach(button => button.addEventListener('click', () => {
   editor.focus(); document.execCommand('formatBlock', false, button.dataset.block); updateCounts();
@@ -215,7 +219,9 @@ const foreColorInput = document.getElementById('foreColorInput');
 document.getElementById('foreColorBtn').addEventListener('click', () => foreColorInput.click());
 foreColorInput.addEventListener('input', () => {
   editor.focus();
+  try { document.execCommand('styleWithCSS', false, true); } catch (_) {}
   document.execCommand('foreColor', false, foreColorInput.value);
+  updateCounts();
 });
 
 // ---------- 表情面板 ----------
@@ -320,11 +326,12 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && emojiPanel.classList.contains('open')) toggleEmojiPanel(false);
 });
 
-// 一键排版：统一正文段落的行距与段间距
+// 一键排版：统一成公众号默认的行距与段间距
 function quickFormat() {
   editor.querySelectorAll('p,div').forEach(el => {
-    el.style.lineHeight = '1.9';
-    el.style.margin = '0 0 14px';
+    el.style.lineHeight = '1.75';
+    el.style.margin = '0 0 18px';
+    el.style.textAlign = 'justify';
   });
   document.getElementById('uploadHint').textContent = '✓ 已排版';
   document.getElementById('uploadHint').className = 'wx-hint ok';
@@ -506,8 +513,13 @@ document.addEventListener('keydown', function (e) {
 // ---------- 预览 ----------
 function previewArticle() {
   const title = document.getElementById('title').value.trim() || '未命名文章';
+  let html = RichText.sanitize(editor.innerHTML);
+  // 与公众号同步逻辑一致：画廊图片依次追加到正文末尾。
+  if (gallery.length) {
+    html += gallery.map(url => `<p><img src="${url}" alt=""></p>`).join('');
+  }
   document.getElementById('previewTitle').textContent = title;
-  document.getElementById('previewContent').innerHTML = RichText.sanitize(editor.innerHTML) || '<p style="color:#98a0b8">（正文为空）</p>';
+  document.getElementById('previewContent').innerHTML = RichText.toWeChat(html) || '<p style="color:#98a0b8">（正文为空）</p>';
   document.getElementById('previewOverlay').style.display = 'flex';
 }
 function closePreview(e) {

@@ -9,6 +9,9 @@ import org.springframework.web.client.RestClientResponseException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.HtmlUtils;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -18,10 +21,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /** 将已发布博客文章创建为公众号草稿，再提交公众号发布。 */
 @Service
@@ -34,6 +40,14 @@ public class WeChatPublishService {
     private static final String WRAP_STYLE = "font-size:16px;line-height:1.75;color:#3f3f3f;letter-spacing:.5px;word-break:break-word;";
     private static final String PARAGRAPH_STYLE = "margin:0 0 18px;line-height:1.75;text-align:justify;";
     private static final String IMAGE_STYLE = "display:block;max-width:100%;height:auto;margin:24px auto;border-radius:8px;";
+    private static final String HEADING2_STYLE = "margin:30px 0 16px;padding-left:10px;border-left:4px solid #6d4aff;font-size:20px;font-weight:700;line-height:1.45;color:#1d1e36;";
+    private static final String HEADING3_STYLE = "margin:24px 0 12px;font-size:18px;font-weight:700;line-height:1.5;color:#1d1e36;";
+    private static final String QUOTE_STYLE = "margin:20px 0;padding:12px 16px;background:#f6f5ff;border-left:4px solid #c9c2ff;border-radius:0 6px 6px 0;color:#5a5c78;font-size:15px;line-height:1.75;";
+    private static final String UNORDERED_STYLE = "margin:0 0 18px;padding-left:22px;list-style:disc;";
+    private static final String ORDERED_STYLE = "margin:0 0 18px;padding-left:22px;list-style:decimal;";
+    private static final String LIST_ITEM_STYLE = "margin:8px 0;line-height:1.75;";
+    private static final String BOLD_STYLE = "font-weight:700;color:#1d1e36;";
+    private static final String LINK_STYLE = "color:#576b95;text-decoration:none;word-break:break-all;";
     private final RestClient client = RestClient.builder()
             .defaultHeader("User-Agent", "Mozilla/5.0")
             .defaultHeader("Accept", "*/*")
@@ -281,28 +295,96 @@ public class WeChatPublishService {
         return weChatHtml(output.toString());
     }
 
-    /** 把博客富文本转换成公众号可识别的内联样式，保证图文间距和层级一致。 */
+    /** 在保留作者原有格式的前提下，补齐公众号需要的默认内联样式。 */
     private String weChatHtml(String html) {
-        String body = html.replaceAll("(?i)\\sstyle\\s*=\\s*\"[^\"]*\"", "")
-                .replaceAll("(?i)\\sstyle\\s*=\\s*'[^']*'", "");
-        // 单独成段的图片由图片自身外边距控制间距，避免段落与图片外边距叠加。
-        body = body.replaceAll("(?is)<p(?:\\s[^>]*)?>\\s*(<img[^>]*?/?>)\\s*</p>",
-                "<p style=\"margin:0;text-align:center;\">$1</p>");
-        body = body.replaceAll("(?i)<img([^>]*?)/?>", "<img$1 style=\"" + IMAGE_STYLE + "\">");
-        body = body.replaceAll("(?i)<p(?![^>]*\\bstyle\\s*=)(?:\\s[^>]*)?>", "<p style=\"" + PARAGRAPH_STYLE + "\">");
-        body = body.replaceAll("(?i)<div(?:\\s[^>]*)?>", "<div style=\"" + PARAGRAPH_STYLE + "\">");
-        body = body.replaceAll("(?i)<h2(?:\\s[^>]*)?>",
-                "<h2 style=\"margin:30px 0 16px;padding-left:10px;border-left:4px solid #6d4aff;font-size:20px;font-weight:700;line-height:1.45;color:#1d1e36;\">");
-        body = body.replaceAll("(?i)<h3(?:\\s[^>]*)?>",
-                "<h3 style=\"margin:24px 0 12px;font-size:18px;font-weight:700;line-height:1.5;color:#1d1e36;\">");
-        body = body.replaceAll("(?i)<blockquote(?:\\s[^>]*)?>",
-                "<blockquote style=\"margin:20px 0;padding:12px 16px;background:#f6f5ff;border-left:4px solid #c9c2ff;border-radius:0 6px 6px 0;color:#5a5c78;font-size:15px;line-height:1.75;\">");
-        body = body.replaceAll("(?i)<ul(?:\\s[^>]*)?>", "<ul style=\"margin:0 0 18px;padding-left:22px;list-style:disc;\">");
-        body = body.replaceAll("(?i)<ol(?:\\s[^>]*)?>", "<ol style=\"margin:0 0 18px;padding-left:22px;list-style:decimal;\">");
-        body = body.replaceAll("(?i)<li(?:\\s[^>]*)?>", "<li style=\"margin:8px 0;line-height:1.75;\">");
-        body = body.replaceAll("(?i)<strong(?:\\s[^>]*)?>", "<strong style=\"font-weight:700;color:#1d1e36;\">");
-        body = body.replaceAll("(?i)<b(?:\\s[^>]*)?>", "<b style=\"font-weight:700;color:#1d1e36;\">");
-        body = body.replaceAll("(?i)<a\\s", "<a style=\"color:#576b95;text-decoration:none;word-break:break-all;\" ");
-        return "<section style=\"" + WRAP_STYLE + "\">" + body + "</section>";
+        Document doc = Jsoup.parseBodyFragment(html);
+        doc.outputSettings().prettyPrint(false);
+        doc.select("script,style,iframe,object,embed,link,meta").remove();
+
+        // 浏览器加粗/变色可能生成 font 标签，公众号里统一转成 span。
+        for (Element font : doc.select("font")) {
+            Element span = new Element("span");
+            String color = font.attr("color").trim();
+            if (!color.isBlank()) span.attr("style", "color:" + color);
+            span.html(font.html());
+            font.replaceWith(span);
+        }
+
+        for (Element element : doc.body().select("*")) {
+            String tag = element.tagName();
+            if ("img".equals(tag)) {
+                mergeStyle(element, IMAGE_STYLE);
+            } else if ("p".equals(tag)) {
+                mergeStyle(element, onlyImage(element) ? "margin:0;text-align:center;" : PARAGRAPH_STYLE);
+            } else {
+                mergeStyle(element, defaultStyle(tag));
+            }
+        }
+
+        for (Element element : doc.body().select("*")) {
+            for (org.jsoup.nodes.Attribute attribute : element.attributes().asList()) {
+                if (attribute.getKey().toLowerCase(Locale.ROOT).startsWith("on")) {
+                    element.removeAttr(attribute.getKey());
+                }
+            }
+            if ("a".equals(element.tagName())) {
+                String href = element.attr("href").trim();
+                if (!href.matches("(?i)https?://.*")) element.removeAttr("href");
+            }
+            String style = element.attr("style");
+            if (!style.isBlank()) {
+                String lower = style.toLowerCase(Locale.ROOT);
+                if (lower.contains("url(") || lower.contains("expression")
+                        || lower.contains("javascript:") || lower.contains("@import")) {
+                    element.removeAttr("style");
+                }
+            }
+        }
+        return "<section style=\"" + WRAP_STYLE + "\">" + doc.body().html() + "</section>";
+    }
+
+    private boolean onlyImage(Element element) {
+        return element.children().size() == 1
+                && "img".equals(element.child(0).tagName())
+                && element.text().isBlank();
+    }
+
+    private String defaultStyle(String tag) {
+        return switch (tag) {
+            case "div" -> PARAGRAPH_STYLE;
+            case "h2" -> HEADING2_STYLE;
+            case "h3" -> HEADING3_STYLE;
+            case "blockquote" -> QUOTE_STYLE;
+            case "ul" -> UNORDERED_STYLE;
+            case "ol" -> ORDERED_STYLE;
+            case "li" -> LIST_ITEM_STYLE;
+            case "strong", "b" -> BOLD_STYLE;
+            case "a" -> LINK_STYLE;
+            default -> "";
+        };
+    }
+
+    /** 作者显式设置的属性优先，缺失的才补默认值。 */
+    private void mergeStyle(Element element, String defaults) {
+        if (defaults == null || defaults.isBlank()) return;
+        Map<String, String> styles = new LinkedHashMap<>();
+        for (String part : element.attr("style").split(";")) {
+            int index = part.indexOf(':');
+            if (index <= 0) continue;
+            String property = part.substring(0, index).trim().toLowerCase(Locale.ROOT);
+            String value = part.substring(index + 1).trim();
+            if (!property.isBlank() && !value.isBlank()) styles.put(property, value);
+        }
+        for (String part : defaults.split(";")) {
+            int index = part.indexOf(':');
+            if (index <= 0) continue;
+            String property = part.substring(0, index).trim().toLowerCase(Locale.ROOT);
+            String value = part.substring(index + 1).trim();
+            if (!property.isBlank() && !value.isBlank()) styles.putIfAbsent(property, value);
+        }
+        String merged = styles.entrySet().stream()
+                .map(entry -> entry.getKey() + ":" + entry.getValue())
+                .collect(Collectors.joining(";"));
+        if (!merged.isBlank()) element.attr("style", merged + ";");
     }
 }

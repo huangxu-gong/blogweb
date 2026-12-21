@@ -2640,14 +2640,56 @@ body.wx-write-page .nav { display: none; }
   background: #fff;
   padding: 6px 0 20px;
   font-size: 16px;
-  line-height: 1.9;
-  color: #3e3f66;
+  line-height: 1.75;
+  color: #3f3f3f;
+  letter-spacing: .5px;
   box-shadow: none;
   font-family: var(--font), "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
 }
 .wx-write-page .wx-editor:focus { border: none; }
 .wx-write-page .wx-editor:empty::before { content: attr(data-placeholder); color: #b6bdcc; }
-.wx-write-page .wx-editor img { max-width: 100%; border-radius: 4px; margin: 12px 0; }
+/* 与公众号正文的内联样式保持一致，编辑区即所见即所得 */
+.wx-write-page .wx-editor p,
+.wx-write-page .wx-editor div { margin: 0 0 18px; line-height: 1.75; text-align: justify; }
+.wx-write-page .wx-editor h2 {
+  margin: 30px 0 16px;
+  padding-left: 10px;
+  border-left: 4px solid #6d4aff;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: #1d1e36;
+}
+.wx-write-page .wx-editor h3 {
+  margin: 24px 0 12px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: #1d1e36;
+}
+.wx-write-page .wx-editor blockquote {
+  margin: 20px 0;
+  padding: 12px 16px;
+  background: #f6f5ff;
+  border-left: 4px solid #c9c2ff;
+  border-radius: 0 6px 6px 0;
+  color: #5a5c78;
+  font-size: 15px;
+  line-height: 1.75;
+}
+.wx-write-page .wx-editor ul { margin: 0 0 18px; padding-left: 22px; list-style: disc; }
+.wx-write-page .wx-editor ol { margin: 0 0 18px; padding-left: 22px; list-style: decimal; }
+.wx-write-page .wx-editor li { margin: 8px 0; line-height: 1.75; }
+.wx-write-page .wx-editor img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 24px auto;
+  border-radius: 8px;
+}
+.wx-write-page .wx-editor a { color: #576b95; text-decoration: none; }
+.wx-write-page .wx-editor strong,
+.wx-write-page .wx-editor b { font-weight: 700; color: #1d1e36; }
 
 .wx-summary-row {
   display: flex;
@@ -2762,7 +2804,14 @@ body.wx-write-page .nav { display: none; }
   cursor: pointer;
 }
 .wx-preview-panel h1 { font-size: 24px; margin-bottom: 20px; color: #1d1e36; }
-.wx-preview-content { font-size: 16px; line-height: 1.9; color: #3e3f66; }
+.wx-preview-content {
+  max-width: 677px;
+  margin: 0 auto;
+  font-size: 16px;
+  line-height: 1.75;
+  color: #3f3f3f;
+  letter-spacing: .5px;
+}
 .wx-preview-content img { max-width: 100%; }
 
 @media (max-width: 1200px) {
