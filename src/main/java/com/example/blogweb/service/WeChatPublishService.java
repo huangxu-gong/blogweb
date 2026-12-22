@@ -304,8 +304,23 @@ public class WeChatPublishService {
         // 浏览器加粗/变色可能生成 font 标签，公众号里统一转成 span。
         for (Element font : doc.select("font")) {
             Element span = new Element("span");
+            StringBuilder style = new StringBuilder();
             String color = font.attr("color").trim();
-            if (!color.isBlank()) span.attr("style", "color:" + color);
+            if (!color.isBlank()) style.append("color:").append(color).append(';');
+            String face = font.attr("face").trim();
+            if (!face.isBlank()) style.append("font-family:").append(face).append(';');
+            String size = switch (font.attr("size").trim()) {
+                case "1" -> "12px";
+                case "2" -> "13px";
+                case "3" -> "16px";
+                case "4" -> "18px";
+                case "5" -> "24px";
+                case "6" -> "32px";
+                case "7" -> "48px";
+                default -> "";
+            };
+            if (!size.isBlank()) style.append("font-size:").append(size).append(';');
+            if (!style.isEmpty()) span.attr("style", style.toString());
             span.html(font.html());
             font.replaceWith(span);
         }
@@ -313,9 +328,14 @@ public class WeChatPublishService {
         for (Element element : doc.body().select("*")) {
             String tag = element.tagName();
             if ("img".equals(tag)) {
-                mergeStyle(element, IMAGE_STYLE);
+                // 作者已设置尺寸或样式时只保证不超出正文宽度，避免改动原有图文排版。
+                boolean keepLayout = !element.attr("style").isBlank()
+                        || element.hasAttr("width") || element.hasAttr("height");
+                mergeStyle(element, keepLayout ? "max-width:100%;height:auto;" : IMAGE_STYLE);
             } else if ("p".equals(tag)) {
                 mergeStyle(element, onlyImage(element) ? "margin:0;text-align:center;" : PARAGRAPH_STYLE);
+            } else if (("ol".equals(tag) || "ul".equals(tag)) && element.hasAttr("type")) {
+                mergeStyle(element, "margin:0 0 18px;padding-left:22px;");
             } else {
                 mergeStyle(element, defaultStyle(tag));
             }

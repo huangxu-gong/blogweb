@@ -716,8 +716,12 @@ textarea {
 
 /* ============================ 文章正文中的图片 ============================ */
 .article-content img.article-img {
-  display: block;
   max-width: 100%;
+  height: auto;
+}
+/* 粘贴的图片带有自己的尺寸/样式时保持原样，仅站内插入的图片使用默认卡片样式 */
+.article-content img.article-img:not([style]):not([width]):not([height]) {
+  display: block;
   margin: 14px auto;
   border-radius: 14px;
   border: 1px solid var(--line);
@@ -940,7 +944,6 @@ textarea {
   font-size: 15.5px;
   line-height: 2;
   color: #3e3f66;
-  white-space: pre-wrap;
   word-break: break-word;
 }
 
@@ -2680,10 +2683,10 @@ body.wx-write-page .nav { display: none; }
 .wx-write-page .wx-editor ul { margin: 0 0 18px; padding-left: 22px; list-style: disc; }
 .wx-write-page .wx-editor ol { margin: 0 0 18px; padding-left: 22px; list-style: decimal; }
 .wx-write-page .wx-editor li { margin: 8px 0; line-height: 1.75; }
-.wx-write-page .wx-editor img {
+.wx-write-page .wx-editor img { max-width: 100%; height: auto; }
+/* 仅对没有自定义尺寸/样式的图片使用默认图文间距，粘贴的图片保持原样 */
+.wx-write-page .wx-editor img:not([style]):not([width]):not([height]) {
   display: block;
-  max-width: 100%;
-  height: auto;
   margin: 24px auto;
   border-radius: 8px;
 }

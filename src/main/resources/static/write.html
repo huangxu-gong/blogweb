@@ -192,10 +192,11 @@ const editor = document.getElementById('content');
 document.querySelectorAll('.rich-toolbar button').forEach(button => button.addEventListener('mousedown', e => e.preventDefault()));
 document.querySelectorAll('[data-command]').forEach(button => button.addEventListener('click', () => {
   editor.focus();
-  if (['justifyLeft', 'justifyCenter', 'justifyRight'].includes(button.dataset.command)) {
-    try { document.execCommand('styleWithCSS', false, true); } catch (_) {}
-  }
-  document.execCommand(button.dataset.command, false, null); updateCounts();
+  const cssCommand = ['justifyLeft', 'justifyCenter', 'justifyRight'].includes(button.dataset.command);
+  if (cssCommand) { try { document.execCommand('styleWithCSS', false, true); } catch (_) {} }
+  document.execCommand(button.dataset.command, false, null);
+  if (cssCommand) { try { document.execCommand('styleWithCSS', false, false); } catch (_) {} }
+  updateCounts();
 }));
 document.querySelectorAll('[data-block]').forEach(button => button.addEventListener('click', () => {
   editor.focus(); document.execCommand('formatBlock', false, button.dataset.block); updateCounts();
@@ -221,6 +222,7 @@ foreColorInput.addEventListener('input', () => {
   editor.focus();
   try { document.execCommand('styleWithCSS', false, true); } catch (_) {}
   document.execCommand('foreColor', false, foreColorInput.value);
+  try { document.execCommand('styleWithCSS', false, false); } catch (_) {}
   updateCounts();
 });
 
@@ -431,9 +433,21 @@ editor.addEventListener('paste', function (e) {
 });
 
 editor.addEventListener('paste', function (e) {
-  if (Array.from(e.clipboardData?.files || []).some(f => f.type.startsWith('image/'))) return;
+  const clipboard = e.clipboardData;
+  if (!clipboard) return;
+  if (Array.from(clipboard.files || []).some(f => f.type.startsWith('image/'))) return;
+  const html = clipboard.getData('text/html') || '';
+  const text = clipboard.getData('text/plain') || '';
+  if (!html && !text) return;
   e.preventDefault();
-  document.execCommand('insertText', false, e.clipboardData?.getData('text/plain') || '');
+  editor.focus();
+  if (html) {
+    // 保留复制内容的富文本格式，只清理不安全标签、脚本和样式。
+    document.execCommand('insertHTML', false, RichText.sanitize(html));
+  } else {
+    const safe = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+    document.execCommand('insertHTML', false, safe);
+  }
   updateCounts();
 });
 
