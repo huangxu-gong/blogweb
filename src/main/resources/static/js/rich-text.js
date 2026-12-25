@@ -39,11 +39,13 @@
     A: 'color:#576b95;text-decoration:none;word-break:break-all;'
   };
 
-  function safeUrl(value) {
+  function safeUrl(value, allowBlob) {
     if (!value) return null;
     if (value.startsWith('//')) value = 'https:' + value;
     try {
       const url = new URL(value, location.origin);
+      // 粘贴时先以 blob: 本地占位显示图片，上传成功后由调用方替换为服务器地址。
+      if (allowBlob && url.protocol === 'blob:') return value;
       if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
       return value;
     } catch (_) { return null; }
@@ -75,7 +77,8 @@
     return cleanStyle(parts.join(';'));
   }
 
-  function cleanNode(node, output) {
+  function cleanNode(node, output, options) {
+    const opts = options || {};
     if (node.nodeType === Node.TEXT_NODE) { output.appendChild(document.createTextNode(node.textContent)); return; }
     if (node.nodeType !== Node.ELEMENT_NODE) return;
     const tag = node.tagName;
@@ -86,7 +89,7 @@
       const span = document.createElement('span');
       const style = fontStyle(node);
       if (style) span.setAttribute('style', style);
-      for (const child of Array.from(node.childNodes)) cleanNode(child, span);
+      for (const child of Array.from(node.childNodes)) cleanNode(child, span, opts);
       output.appendChild(span);
       return;
     }
@@ -109,20 +112,20 @@
     if (tag === 'IMG') {
       if (!element) return;
       const raw = node.getAttribute('data-src') || node.getAttribute('data-original') || node.getAttribute('src') || '';
-      const src = safeUrl(raw);
+      const src = safeUrl(raw, opts.allowBlob);
       if (!src) return;
       element.setAttribute('src', src);
       element.setAttribute('alt', node.getAttribute('alt') || '');
       element.className = 'article-img';
     }
-    for (const child of Array.from(node.childNodes)) cleanNode(child, target);
+    for (const child of Array.from(node.childNodes)) cleanNode(child, target, opts);
     output.appendChild(target);
   }
 
-  function sanitize(html) {
+  function sanitize(html, options) {
     const source = new DOMParser().parseFromString(html || '', 'text/html');
     const result = document.createElement('div');
-    for (const child of Array.from(source.body.childNodes)) cleanNode(child, result);
+    for (const child of Array.from(source.body.childNodes)) cleanNode(child, result, options);
     return result.innerHTML;
   }
 

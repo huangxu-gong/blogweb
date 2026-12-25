@@ -423,32 +423,187 @@ document.getElementById('fileInputMulti').addEventListener('change', async funct
   this.value = '';
 });
 
-editor.addEventListener('paste', function (e) {
-  if (!e.clipboardData) return;
-  const files = Array.from(e.clipboardData.files || []);
-  const imgFiles = files.filter(f => f.type.startsWith('image/'));
-  if (!imgFiles.length) return;
-  e.preventDefault();
-  imgFiles.forEach(f => uploadAndAdd(f, true));
-});
+// ---------- 粘贴：正文与图片一起进入编辑区 ----------
+const PASTE_SRC_ATTRS = ['data-src', 'data-original', 'data-actualsrc', 'data-lazy-src', 'data-lazy', 'data-original-src', 'data-url'];
+const PASTE_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp' };
+const PASTE_EXT_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp' };
+const PASTE_IMG_EXT = /\.(jpe?g|png|gif|webp|bmp|svg|avif)$/i;
+
+// 资源管理器复制来的文件没有 MIME 类型，需要靠后缀判断。
+function isImageFile(file) {
+  if (!file) return false;
+  if (file.type && file.type.indexOf('image/') === 0) return true;
+  return !file.type && PASTE_IMG_EXT.test(file.name || '');
+}
+
+// 截图、复制的图片文件和部分来源只出现在 items 里，必须一起收集。
+function clipImageFiles(clipboard) {
+  const list = [];
+  const push = f => { if (isImageFile(f) && list.indexOf(f) < 0) list.push(f); };
+  Array.from(clipboard.items || []).forEach(item => {
+    if (item.kind === 'file') push(item.getAsFile());
+  });
+  Array.from(clipboard.files || []).forEach(push);
+  return list;
+}
+
+// 懒加载图片的真实地址通常不在 src 上。
+function realImageSrc(img) {
+  for (const attr of PASTE_SRC_ATTRS) {
+    const value = img.getAttribute(attr);
+    if (value && !/^data:/i.test(value)) return value;
+  }
+  return img.getAttribute('src') || '';
+}
+
+function dataUrlToBlob(url) {
+  const comma = url.indexOf(',');
+  if (comma < 0) return null;
+  const head = url.slice(5, comma);
+  const body = url.slice(comma + 1);
+  const type = (head.split(';')[0] || '').toLowerCase();
+  try {
+    if (!/;\s*base64/i.test(head)) return new Blob([decodeURIComponent(body)], { type });
+    const binary = atob(body.replace(/\s/g, ''));
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return new Blob([bytes], { type });
+  } catch (_) { return null; }
+}
+
+// 接口只收 jpg/png/gif/webp，其余格式（bmp、svg 等）用画布转成 png。
+function blobToPng(blob) {
+  return new Promise(resolve => {
+    const objectUrl = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth || 800;
+      canvas.height = img.naturalHeight || 600;
+      canvas.getContext('2d').drawImage(img, 0, 0);
+      URL.revokeObjectURL(objectUrl);
+      canvas.toBlob(b => resolve(b ? new File([b], 'paste.png', { type: 'image/png' }) : null), 'image/png');
+    };
+    img.onerror = () => { URL.revokeObjectURL(objectUrl); resolve(null); };
+    img.src = objectUrl;
+  });
+}
+
+async function toUploadFile(blob) {
+  const type = (blob.type || '').toLowerCase();
+  const ext = ((blob.name || '').split('.').pop() || '').toLowerCase();
+  if (PASTE_TYPES[type]) return new File([blob], 'paste.' + PASTE_TYPES[type], { type });
+  if (PASTE_EXT_TYPES[ext]) return new File([blob], 'paste.' + ext, { type: PASTE_EXT_TYPES[ext] });
+  return blobToPng(blob);
+}
+
+async function uploadPastedImage(blob) {
+  const file = await toUploadFile(blob);
+  if (!file) return null;
+  try {
+    const res = await App.api.upload(file);
+    return res && res.code === 200 ? res.data : null;
+  } catch (_) { return null; }
+}
+
+function flashHint(text, kind) {
+  const hint = document.getElementById('uploadHint');
+  hint.textContent = text;
+  hint.className = 'wx-hint ' + (kind || '');
+  setTimeout(() => { hint.textContent = ''; hint.className = 'wx-hint'; }, 2000);
+}
+
+// 把 html 里的图片先换成 blob 占位（立即可见），同时记录待上传任务。
+function preparePastedHtml(html, pending) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.body.querySelectorAll('img').forEach(img => {
+    const raw = realImageSrc(img);
+    PASTE_SRC_ATTRS.concat(['src']).forEach(name => img.removeAttribute(name));
+    if (!raw) { img.remove(); return; }
+    if (/^data:/i.test(raw)) {
+      const blob = dataUrlToBlob(raw);
+      if (!blob) { img.remove(); return; }
+      const placeholder = URL.createObjectURL(blob);
+      pending.push({ src: placeholder, blob: blob });
+      img.setAttribute('src', placeholder);
+      return;
+    }
+    if (/^blob:/i.test(raw)) {
+      pending.push({ src: raw, blob: null });
+      img.setAttribute('src', raw);
+      return;
+    }
+    img.setAttribute('src', raw);
+  });
+  return doc.body.innerHTML;
+}
+
+// 上传完成后把占位地址替换成服务器地址，失败则移除该图，避免正文残留临时链接。
+async function settlePastedImages(pending) {
+  for (const item of pending) {
+    let blob = item.blob;
+    if (!blob) {
+      try {
+        const res = await fetch(item.src);
+        blob = res.ok ? await res.blob() : null;
+      } catch (_) { blob = null; }
+    }
+    const url = blob ? await uploadPastedImage(blob) : null;
+    editor.querySelectorAll('img').forEach(img => {
+      if (img.getAttribute('src') !== item.src) return;
+      if (url) img.setAttribute('src', url);
+      else img.remove();
+    });
+    if (item.blob) URL.revokeObjectURL(item.src);
+  }
+  updateCounts();
+  saveSelection();
+}
+
+async function insertPastedFiles(files) {
+  for (const file of files) {
+    flashHint('图片上传中...', 'uploading');
+    const url = await uploadPastedImage(file);
+    if (!url) { flashHint('图片上传失败', 'err'); continue; }
+    restoreSelection();
+    editor.focus();
+    document.execCommand('insertHTML', false, '<p><img class="article-img" src="' + url + '" alt=""></p>');
+    saveSelection();
+    flashHint('✓ 图片已插入', 'ok');
+  }
+  updateCounts();
+  document.getElementById('saveTime').textContent = nowText();
+}
 
 editor.addEventListener('paste', function (e) {
   const clipboard = e.clipboardData;
   if (!clipboard) return;
-  if (Array.from(clipboard.files || []).some(f => f.type.startsWith('image/'))) return;
-  const html = clipboard.getData('text/html') || '';
+  let html = clipboard.getData('text/html') || '';
   const text = clipboard.getData('text/plain') || '';
-  if (!html && !text) return;
+  const files = clipImageFiles(clipboard);
+  if (!html && !text && !files.length) return;
+
   e.preventDefault();
+  saveSelection();
+
+  // 单张图片复制时同时给了位图和 html，用位图避免外链防盗链或占位图失效。
+  if (files.length && html && /<img\b/i.test(html) && !text.trim()) html = '';
+
+  const pending = [];
+  const payload = html ? RichText.sanitize(preparePastedHtml(html, pending), { allowBlob: true }) : '';
   editor.focus();
-  if (html) {
-    // 保留复制内容的富文本格式，只清理不安全标签、脚本和样式。
-    document.execCommand('insertHTML', false, RichText.sanitize(html));
-  } else {
+  if (payload) {
+    document.execCommand('insertHTML', false, payload);
+  } else if (text) {
     const safe = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
     document.execCommand('insertHTML', false, safe);
   }
+  saveSelection();
   updateCounts();
+  document.getElementById('saveTime').textContent = nowText();
+
+  if (pending.length) settlePastedImages(pending);
+  if (files.length) insertPastedFiles(files);
 });
 
 async function uploadAndAdd(file, inline = false) {
