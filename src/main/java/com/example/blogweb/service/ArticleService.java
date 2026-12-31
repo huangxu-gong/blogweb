@@ -9,6 +9,9 @@ import com.example.blogweb.pojo.User;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 @Service
 public class ArticleService {
     @Autowired
@@ -17,6 +20,9 @@ public class ArticleService {
     private UserMapper userMapper;
     @Autowired
     private WeChatPublishService weChatPublishService;
+
+    // 公众号同步是多次 HTTPS 调用，串行执行很慢，用后台线程避免阻塞前端。
+    private final ExecutorService wechatExecutor = Executors.newFixedThreadPool(2);
 
     /**
      * 按 UTF-16 长度截断文本，但不会把 emoji 的代理对切成半个字符。
@@ -53,7 +59,8 @@ public class ArticleService {
         }
         articleMapper.insert(article);
         if (article.getStatus() == 1) {
-            return Result.success(java.util.Map.of("id", article.getId(), "wechatMessage", weChatPublishService.publish(article)));
+            triggerWechatSync(article);
+            return Result.success(java.util.Map.of("id", article.getId(), "wechatMessage", "公众号同步任务已在后台执行，结果稍后在「我的文章」查看"));
         }
         return Result.success(article.getId());
     }
@@ -130,6 +137,14 @@ public class ArticleService {
         if (article.getSummary() != null && !article.getSummary().trim().isEmpty()) {
             old.setSummary(article.getSummary());
         }
+        // 发布设置：前端一定会传这些字段，直接覆盖
+        if (article.getOriginal() != null) old.setOriginal(article.getOriginal());
+        if (article.getAppreciation() != null) old.setAppreciation(article.getAppreciation());
+        if (article.getOpenComment() != null) old.setOpenComment(article.getOpenComment());
+        if (article.getCollectionName() != null) old.setCollectionName(article.getCollectionName());
+        if (article.getSourceUrl() != null) old.setSourceUrl(article.getSourceUrl());
+        if (article.getCreationSource() != null) old.setCreationSource(article.getCreationSource());
+        if (article.getPlatformRecommend() != null) old.setPlatformRecommend(article.getPlatformRecommend());
         boolean wasDraft = old.getStatus() == null || old.getStatus() != 1;
         if (article.getStatus() != null) {
             old.setStatus(article.getStatus());
@@ -137,9 +152,40 @@ public class ArticleService {
 
         articleMapper.updateById(old);
         if (wasDraft && old.getStatus() != null && old.getStatus() == 1) {
-            return Result.success(java.util.Map.of("wechatMessage", weChatPublishService.publish(old)));
+            triggerWechatSync(old);
+            return Result.success(java.util.Map.of("wechatMessage", "公众号同步任务已在后台执行，结果稍后在「我的文章」查看"));
         }
         return Result.success();
+    }
+
+    /** 把公众号同步丢到后台线程执行，结果回写到文章的 wechatStatus/wechatMessage。 */
+    private void triggerWechatSync(Article article) {
+        final Long articleId = article.getId();
+        final Article snapshot = new Article();
+        snapshot.setId(articleId);
+        snapshot.setTitle(article.getTitle());
+        snapshot.setContent(article.getContent());
+        snapshot.setSummary(article.getSummary());
+        snapshot.setUserId(article.getUserId());
+        snapshot.setSourceUrl(article.getSourceUrl());
+        snapshot.setOpenComment(article.getOpenComment());
+        wechatExecutor.submit(() -> {
+            try {
+                String message = weChatPublishService.publish(snapshot);
+                boolean success = message != null && !message.startsWith("公众号同步失败");
+                Article update = new Article();
+                update.setId(articleId);
+                update.setWechatStatus(success ? "success" : "failed");
+                update.setWechatMessage(message);
+                articleMapper.updateById(update);
+            } catch (Exception e) {
+                Article update = new Article();
+                update.setId(articleId);
+                update.setWechatStatus("failed");
+                update.setWechatMessage("公众号同步异常：" + e.getClass().getSimpleName());
+                try { articleMapper.updateById(update); } catch (Exception ignored) { }
+            }
+        });
     }
     /**
      * 删除文章（需登录且是作者）

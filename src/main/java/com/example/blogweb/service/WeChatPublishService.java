@@ -76,16 +76,19 @@ public class WeChatPublishService {
             if (thumbId.isBlank()) return "公众号同步失败：封面素材上传未返回 media_id";
             stage = "处理正文及上传正文图片";
             String html = contentHtml(article.getContent(), token);
+            stage = "创建公众号草稿";
+            String sourceUrl = article.getSourceUrl() == null ? "" : article.getSourceUrl().trim();
+            int needOpenComment = article.getOpenComment() == null ? 0 : article.getOpenComment();
             Map<String, Object> news = Map.of(
                     "articles", List.of(Map.of(
                             "title", article.getTitle(),
-                    "digest", article.getSummary() == null ? "" : article.getSummary().substring(0, Math.min(120, article.getSummary().length())),
+                            "digest", article.getSummary() == null ? "" : article.getSummary().substring(0, Math.min(120, article.getSummary().length())),
                             "content", html,
+                            "content_source_url", sourceUrl,
                             "thumb_media_id", thumbId,
-                            "need_open_comment", 0
+                            "need_open_comment", needOpenComment
                     ))
             );
-            stage = "创建公众号草稿";
             String draftId = postJson("draft/add", token, news).path("media_id").asText();
             if (draftId.isBlank()) return "公众号同步失败：草稿接口未返回 media_id";
             stage = "提交公众号发布";

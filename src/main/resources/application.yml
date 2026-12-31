@@ -9,8 +9,8 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
   servlet:
     multipart:
-      max-file-size: 5MB
-      max-request-size: 10MB
+      max-file-size: 500MB
+      max-request-size: 1000MB
 
 # 注意这里：file 必须顶格写，和 spring 平级！
 file:
@@ -21,6 +21,12 @@ wechat:
   app-id: wx32a8fd65eb2fa6da
   app-secret: ${WECHAT_APP_SECRET:}
   cover-image-path: ./uploads/d76d970b-5ba8-4796-9220-9ae20c5e9395.png
+
+# DeepSeek AI 配置
+deepseek:
+  api-key: ${DEEPSEEK_API_KEY:}
+  base-url: https://api.deepseek.com
+  model: deepseek-chat
 
 mybatis-plus:
   configuration:
